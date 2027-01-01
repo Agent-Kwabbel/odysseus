@@ -967,7 +967,15 @@ async def stream_execution(options, profile):
         # windows. Dropped results supply neither prompt text nor authority.
         if not trimmed_dependencies.isdisjoint(security.external_sources):
             security.private_read_after_outside = True
-        upload_context = None
+        upload_context = earlier_files_context = None
+        workspace_files = options.get('workspace_files') or {}
+        if not {schema['function']['name'] for schema in schemas} & {'bash', 'python'}:
+            workspace_files = {}
+        current_ids = {item.get('id') for item in options.get('uploaded_files') or () if isinstance(item, dict)}
+        if set(workspace_files) - current_ids:
+            from .route_request import earlier_uploaded_files_context
+
+            earlier_files_context = earlier_uploaded_files_context(workspace_files)
         if options.get('uploaded_files'):
             from .route_request import inline_uploaded_files_context
 
@@ -980,9 +988,11 @@ async def stream_execution(options, profile):
                 )
             upload_context = inline_uploaded_files_context(
                 options['uploaded_files'], owner=acting, readable_ids=attachment_ids,
+                workspace_files=workspace_files,
             )
         context_notes = [note for note in
-                         (approved_plan_context(options), editor_context, email_context, upload_context)
+                         (approved_plan_context(options), editor_context, email_context,
+                          earlier_files_context, upload_context)
                          if note is not None]
         security.observe_messages(context_notes)
         # These notes arrive after the route has recorded the chat sources.

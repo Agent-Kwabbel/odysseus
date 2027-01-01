@@ -256,7 +256,7 @@ def trim_route_request_messages(
         return _without_protection(route_messages)
 
 
-def inline_uploaded_files_context(items, *, owner, readable_ids=frozenset()):
+def inline_uploaded_files_context(items, *, owner, readable_ids=frozenset(), workspace_files=None):
     """Describe owner-checked attachments and the exact available read references."""
     from src.tool_utils import get_upload_handler
 
@@ -275,14 +275,32 @@ def inline_uploaded_files_context(items, *, owner, readable_ids=frozenset()):
             raise RunValidationError('Uploaded context is outside the invocation owner scope')
         name = info.get('name') or info.get('original_name') or attachment_id
         reference = f" odysseus://attachment/{attachment_id}" if attachment_id in readable_ids else ""
-        lines.append(f"- {name} ({info.get('mime') or 'unknown type'}){reference}")
+        path = (workspace_files or {}).get(attachment_id)
+        location = f" complete file: {path}" if path else ""
+        lines.append(f"- {name} ({info.get('mime') or 'unknown type'}){reference}{location}")
     if readable_ids:
         lines.append("Use read_file with the exact listed attachment reference for a file you need to read.")
-    else:
+    if workspace_files:
+        lines.append(f"Open a complete file with the shell tools at its listed path. {_WORKSPACE_COPY_NOTE}")
+    elif not readable_ids:
         lines.append('Use the attachment content already supplied in the conversation. '
                      'The file list by itself does not provide file contents or tool access.')
     return untrusted_context_message('current chat uploaded files', '\n'.join(lines))
 
+
+_WORKSPACE_COPY_NOTE = ("These are temporary copies that are replaced each turn: "
+                        "save anything to keep elsewhere in /workspace.")
+
+
+def earlier_uploaded_files_context(workspace_files):
+    """Say where the chat's earlier attachments are, without repeating their names."""
+    folder = next(iter(workspace_files.values())).rsplit("/", 2)[0]
+    return untrusted_context_message(
+        'files attached earlier in this chat',
+        f"Files attached earlier in this chat are under {folder}/. "
+        f"List that folder with the shell tools if the request needs them. {_WORKSPACE_COPY_NOTE}",
+        arm_tool_gate=False,
+    )
 
 
 _READABLE_UPLOAD_SUFFIXES = frozenset({

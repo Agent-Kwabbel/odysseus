@@ -9,6 +9,7 @@ import json
 from src.ajax_model import is_ajax_model
 from src.teacher_escalation import with_teacher_takeover
 from src.tool_security import delegated_credential_blocked_tools
+from src.turn_attachments import chat_attachments
 from src.turn_contract import with_turn_contract
 
 from .authority import MISSING_AUTHORITY, active_request_authority, with_request_authority
@@ -64,9 +65,11 @@ async def stream_main_candidate(options):
         opts.pop('forced_tools', None)
     profile = WRAPPED_COMPACT_PROFILE if is_compact_preview_contract(
         opts.get('turn_contract')) else MAIN_PROFILE
-    async with aclosing(stream_execution(opts, profile)) as stream:
-        async for chunk in stream:
-            yield chunk
+    async with chat_attachments(opts) as workspace_files:
+        opts['workspace_files'] = workspace_files
+        async with aclosing(stream_execution(opts, profile)) as stream:
+            async for chunk in stream:
+                yield chunk
 
 
 @with_request_authority
