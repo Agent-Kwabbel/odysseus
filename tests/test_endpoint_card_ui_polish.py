@@ -192,3 +192,38 @@ class TestModelRowToolsSelectLayout:
         assert 'class="adm-model-name"' in _ADMIN
         assert 'class="adm-model-tools-col"' in _ADMIN
         assert 'class="adm-model-tool-mode admin-tools-select"' in _ADMIN
+
+
+class TestModelRowClicks:
+    def _click(self, hit):
+        call = _ADMIN.index("openModelCustomization(epId, row.dataset.modelId)")
+        start = _ADMIN.rindex("row.addEventListener('click'", 0, call)
+        handler = _ADMIN[start:_ADMIN.index("\n              });", start) + len("\n              });")]
+        return _run_node(f"""
+          const hit = {json.dumps(hit)};
+          const opened = [];
+          let prevented = false;
+          let onClick;
+          const row = {{
+            dataset: {{ modelId: 'example/model' }},
+            addEventListener: (_type, fn) => {{ onClick = fn; }},
+          }};
+          const epId = 'ep1';
+          const openModelCustomization = (ep, model) => opened.push([ep, model]);
+          {handler}
+          onClick({{
+            target: {{ closest: (sel) => sel.split(',').some(s => s.trim() === hit) ? {{}} : null }},
+            preventDefault: () => {{ prevented = true; }},
+          }});
+          console.log(JSON.stringify({{ prevented, opened }}));
+        """)
+
+    def test_clicking_the_dot_toggles_the_model(self):
+        assert self._click(".adm-check-dot") == {"prevented": False, "opened": []}
+
+    def test_clicking_the_name_opens_that_models_settings(self):
+        assert self._click(".adm-model-name") == {
+            "prevented": True,
+            "opened": [["ep1", "example/model"]],
+        }
+        assert 'data-ep-model-row data-model-id="${esc(m.id)}" data-search=' in _ADMIN

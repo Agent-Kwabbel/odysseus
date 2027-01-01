@@ -1728,7 +1728,7 @@ async function loadEndpoints() {
               </span>
             </div>${warningHtml}${showSearch ? `<input type="search" class="mcp-tools-search" placeholder="Search ${sortedModels.length} models..." data-ep-search="${epId}">` : ''}<div class="mcp-tools-list">` + sortedModels.map(m => {
               const mode = _toolModeFor(m.id, m.tool_mode);
-              return `<div title="${esc(m.id)}" data-ep-model-row data-search="${esc((m.display + ' ' + m.id).toLowerCase())}" class="adm-model-row">
+              return `<div title="${esc(m.id)}" data-ep-model-row data-model-id="${esc(m.id)}" data-search="${esc((m.display + ' ' + m.id).toLowerCase())}" class="adm-model-row">
                 <label class="adm-model-label">
                   <input type="checkbox" class="adm-cb-hidden" data-ep-model-id="${esc(m.id)}" ${(usesPinnedPicker ? m.is_pinned : !m.is_hidden) ? 'checked' : ''}>
                   <span class="adm-check-dot" aria-hidden="true"></span>
@@ -1771,7 +1771,8 @@ async function loadEndpoints() {
             panel.querySelectorAll('[data-ep-model-row]').forEach(row => {
               row.style.cursor = 'pointer';
               row.addEventListener('click', (e) => {
-                if (e.target.closest('input, select, button, a')) return;
+                // The real checkbox takes no pointer events; its dot is what gets clicked.
+                if (e.target.closest('input, select, button, a, .adm-check-dot')) return;
                 e.preventDefault();
                 openModelCustomization(epId, row.dataset.modelId);
               });
